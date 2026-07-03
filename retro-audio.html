@@ -177,6 +177,7 @@ html, body {
     <button class="btn" onclick="nextTrack()">▶▶</button>
     <label class="btn search" for="fileInput">FILE</label>
     <input type="file" id="fileInput" accept="audio/*" style="display:none" onchange="loadFile(event)">
+    <button class="btn search" onclick="playRadio()">RADIO</button>
     <button class="mic-btn" id="micBtn" onclick="toggleMic()">MIC</button>
   </div>
 </div>
@@ -593,8 +594,52 @@ function stepMic(){
   }
 }
 
-// ── 音楽ファイル再生 ──
-let audioElement = null;
+// ── ラジオ再生 ──
+const RADIO_URL = 'http://yp.shoutcast.com/sbin/tunein-station.pls?id=99510008';
+
+function playRadio(){
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  if(audioElement){
+    audioElement.pause();
+    audioElement.src = '';
+  }
+  if(fileSource){ try{ fileSource.disconnect(); }catch(e){} }
+
+  audioElement = new Audio();
+  audioElement.crossOrigin = 'anonymous';
+  audioElement.src = RADIO_URL;
+
+  if(!analyser){
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.8;
+    analyserBuf = new Uint8Array(analyser.frequencyBinCount);
+  }
+  try{
+    fileSource = audioCtx.createMediaElementSource(audioElement);
+    fileSource.connect(analyser);
+    analyser.connect(audioCtx.destination);
+  }catch(e){}
+
+  fileActive = true;
+  micActive  = false;
+
+  document.getElementById('scrollText').textContent =
+    'UK 1940s RADIO　　　　SHOUTCAST　　　　UK 1940s RADIO　　　　SHOUTCAST';
+
+  audioCtx.resume().then(()=>{
+    audioElement.play().catch(e => {
+      document.getElementById('scrollText').textContent =
+        'STREAM ERROR - CHECK CONNECTION　　　　STREAM ERROR - CHECK CONNECTION';
+    });
+    if(!playing){
+      playing = true;
+      document.getElementById('playBtn').textContent = '⏸';
+      loop();
+    }
+  });
+}
 let fileSource   = null;
 let fileActive   = false;
 
