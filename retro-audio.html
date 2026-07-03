@@ -175,7 +175,8 @@ html, body {
     <button class="btn" onclick="prevTrack()">◀◀</button>
     <button class="btn play" id="playBtn" onclick="togglePlay()">▶</button>
     <button class="btn" onclick="nextTrack()">▶▶</button>
-    <button class="btn search" onclick="searchTrack()">SEARCH</button>
+    <label class="btn search" for="fileInput">FILE</label>
+    <input type="file" id="fileInput" accept="audio/*" style="display:none" onchange="loadFile(event)">
     <button class="mic-btn" id="micBtn" onclick="toggleMic()">MIC</button>
   </div>
 </div>
@@ -592,10 +593,69 @@ function stepMic(){
   }
 }
 
-// ── ループ ──
+// ── 音楽ファイル再生 ──
+let audioElement = null;
+let fileSource   = null;
+let fileActive   = false;
+
+function loadFile(event){
+  const file = event.target.files[0];
+  if(!file) return;
+
+  // AudioContext初期化
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // 既存の再生を停止
+  if(audioElement){
+    audioElement.pause();
+    audioElement.src = '';
+  }
+  if(fileSource){ try{ fileSource.disconnect(); }catch(e){} }
+
+  // audio要素で再生
+  audioElement = new Audio();
+  audioElement.src = URL.createObjectURL(file);
+  audioElement.loop = false;
+
+  // analyserに接続
+  if(!analyser){
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.8;
+    analyserBuf = new Uint8Array(analyser.frequencyBinCount);
+  }
+  fileSource = audioCtx.createMediaElementSource(audioElement);
+  fileSource.connect(analyser);
+  analyser.connect(audioCtx.destination);
+
+  fileActive = true;
+  micActive  = false;
+  document.getElementById('micBtn').className = 'mic-btn';
+
+  // トラック名を表示
+  const name   = file.name.replace(/\.[^.]+$/, '');
+  const artist = 'LOCAL FILE';
+  document.getElementById('scrollText').textContent =
+    name + '　　　　' + artist + '　　　　' + name + '　　　　' + artist;
+  drawSeg(trackCtx, trackC.width, trackC.height, '01/01', '#00ccff', '#001428');
+
+  // 自動再生
+  audioCtx.resume().then(()=>{
+    audioElement.play();
+    if(!playing){
+      playing = true;
+      document.getElementById('playBtn').textContent = '⏸';
+      loop();
+    }
+  });
+}
+
+// ── ループ（ファイル再生対応） ──
 function loop(){
   if(!playing)return;
-  if(micActive&&analyser) stepMic(); else stepDemo();
+  if(fileActive && analyser) stepMic();
+  else if(micActive && analyser) stepMic();
+  else stepDemo();
   drawMain(levels);
   animId=requestAnimationFrame(loop);
 }
@@ -604,8 +664,17 @@ function loop(){
 function togglePlay(){
   playing=!playing;
   const pb=document.getElementById('playBtn');
-  if(playing){ pb.textContent='⏸'; loop(); }
-  else { pb.textContent='▶'; cancelAnimationFrame(animId); drawMain(new Array(BANDS).fill(0)); }
+  if(playing){
+    pb.textContent='⏸';
+    if(audioCtx) audioCtx.resume();
+    if(audioElement) audioElement.play();
+    loop();
+  } else {
+    pb.textContent='▶';
+    cancelAnimationFrame(animId);
+    if(audioElement) audioElement.pause();
+    drawMain(new Array(BANDS).fill(0));
+  }
 }
 function prevTrack(){ trackIdx=(trackIdx-1+TRACKS.length)%TRACKS.length; updateInfo(); }
 function nextTrack(){ trackIdx=(trackIdx+1)%TRACKS.length; updateInfo(); }
