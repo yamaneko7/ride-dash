@@ -355,6 +355,65 @@
   }
   tick(); setInterval(tick, 1000);
 
+  // ---- コンパス(方位センサー) ----
+  const CARDINALS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  function cardinalOf(deg){
+    return CARDINALS[Math.round(deg/22.5) % 16];
+  }
+
+  function updateCompass(headingDeg){
+    const deg = ((headingDeg % 360) + 360) % 360;
+    el.compassDeg.textContent = String(Math.round(deg)).padStart(3,'0') + '°';
+    el.compassCard.textContent = cardinalOf(deg);
+    // 矢印は「北」を指すように、進行方位と逆向きに回転させる(コンパスアプリと同じ挙動)
+    el.compassArrow.style.transform = `rotate(${-deg}deg)`;
+  }
+
+  function onOrientation(e){
+    let heading = null;
+    if (typeof e.webkitCompassHeading === 'number') {
+      heading = e.webkitCompassHeading; // iOS Safari: 真北基準、時計回り
+    } else if (e.absolute && e.alpha !== null) {
+      heading = 360 - e.alpha; // Android等の絶対値モードでの近似
+    }
+    if (heading !== null) updateCompass(heading);
+  }
+
+  function startCompassListening(){
+    window.addEventListener('deviceorientationabsolute', onOrientation, true);
+    window.addEventListener('deviceorientation', onOrientation, true);
+    el.compassBtn.classList.add('hidden');
+  }
+
+  el.compassBtn.addEventListener('click', () => {
+    // タップが実際に効いているかを画面上で確認できるように、まず即座に表示を変える
+    el.compassDeg.textContent = '確認中…';
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+        // iOS: 明示的な許可が必要
+        DeviceOrientationEvent.requestPermission().then(permState => {
+          if (permState === 'granted') {
+            startCompassListening();
+          } else {
+            el.compassDeg.textContent = '---°';
+            alert('コンパスの許可が得られませんでした(iOS側で拒否されています)');
+          }
+        }).catch(e => {
+          el.compassDeg.textContent = '---°';
+          alert('requestPermissionでエラー: ' + e.message);
+        });
+      } else if ('DeviceOrientationEvent' in window){
+        startCompassListening();
+      } else {
+        el.compassDeg.textContent = '---°';
+        alert('この端末はコンパスに対応していません(DeviceOrientationEvent自体が存在しません)');
+      }
+    } catch(e){
+      el.compassDeg.textContent = '---°';
+      alert('予期せぬエラー: ' + e.message);
+    }
+  });
+
   // wake lock
   let wakeLock = null;
   el.wakeBtn.addEventListener('click', async ()=>{
