@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>RALLY METER</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap');
-
   :root{
     --paper:#EDEAE2;
     --paper-dim:#E2DDD0;
@@ -16,6 +14,9 @@
     --accent:#FF6B35;
     --accent-ink:#2B1200;
     --good:#3E7C4A;
+    /* iOS標準のヒラギノ角ゴシック。高速道路標識にも採用されている視認性重視の書体で、
+       外部フォント読込み不要のため電波の悪い場所でも表示が崩れない */
+    --font-jp: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
   }
 
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
@@ -26,7 +27,7 @@
     overscroll-behavior:none;
   }
   body{
-    font-family:'Space Grotesk',sans-serif;
+    font-family:var(--font-jp);
     color:var(--ink);
     display:flex; justify-content:center;
   }
@@ -57,8 +58,8 @@
   .bars i:nth-child(4){height:100%;}
   .bars i.on{background:var(--good);}
   .bars.lost i.on{background:var(--accent);}
-  .gps-label{font-size:12px; letter-spacing:.04em; color:var(--ink-soft); font-weight:500;}
-  .clock{font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--ink-soft);}
+  .gps-label{font-size:16px; letter-spacing:.02em; color:var(--ink-soft); font-weight:700;}
+  .clock{font-family:var(--font-jp); font-variant-numeric:tabular-nums; font-size:18px; font-weight:700; color:var(--ink-soft);}
 
   /* meters */
   .meters{display:flex; flex-direction:column; flex:1; gap:0;}
@@ -68,70 +69,76 @@
   .meter + .meter{border-top:1px dashed var(--line);}
 
   .meter-label{
-    font-size:12px; font-weight:600; letter-spacing:.12em;
-    color:var(--ink-soft); text-transform:uppercase;
+    font-size:18px; font-weight:700; letter-spacing:.06em;
+    color:var(--ink-soft);
     display:flex; justify-content:space-between; align-items:center;
-    margin-bottom:2px;
+    margin-bottom:4px;
   }
-  .meter-label .jp{color:var(--ink); font-weight:600; letter-spacing:.06em;}
+  .meter-label .jp{color:var(--ink); font-weight:700;}
 
   .readout{
-    display:flex; align-items:baseline; gap:8px;
+    display:flex; align-items:baseline; gap:10px;
   }
   .readout .num{
-    font-family:'JetBrains Mono',monospace;
+    font-family:var(--font-jp);
     font-weight:700;
-    font-size:clamp(48px, 15vw, 72px);
+    font-size:clamp(64px, 20vw, 96px);
     line-height:1;
     font-variant-numeric: tabular-nums;
     letter-spacing:-0.01em;
   }
   .readout .unit{
-    font-size:16px; color:var(--ink-soft); font-weight:500;
+    font-size:20px; color:var(--ink-soft); font-weight:700;
   }
 
   .meter-reset{
-    margin-top:8px;
-    font-size:12px; color:var(--ink-soft);
+    margin-top:10px;
+    font-size:15px; color:var(--ink-soft);
     background:transparent; border:1px solid var(--line);
-    padding:6px 10px; border-radius:3px;
-    font-family:'Space Grotesk',sans-serif; font-weight:500;
+    padding:10px 14px; border-radius:4px;
+    font-family:var(--font-jp); font-weight:700;
+    min-height:44px;
   }
   .meter-reset:active{background:var(--paper-dim);}
 
   /* mode + controls */
   .modebar{
     display:flex; align-items:center; justify-content:space-between;
-    padding:10px 4px; border-top:1px solid var(--line);
+    padding:14px 4px; border-top:1px solid var(--line);
     transition:background .18s ease;
+    gap:8px;
   }
   .modebar.subtract{
     background:var(--accent);
-    margin:0 -16px; padding:10px 16px;
+    margin:0 -16px; padding:14px 16px;
   }
-  .mode-text{font-size:12px; font-weight:600; letter-spacing:.06em; color:var(--ink-soft);}
+  .mode-text{
+    flex:1; text-align:center;
+    font-size:14px; font-weight:700; letter-spacing:.04em; color:var(--ink-soft);
+  }
   .modebar.subtract .mode-text{color:var(--accent-ink);}
-  .mode-text b{color:var(--ink); font-size:13px;}
+  .mode-text b{color:var(--ink); font-size:22px; display:block;}
   .modebar.subtract .mode-text b{color:var(--accent-ink);}
 
-  .mode-toggle{
-    display:flex; border:2px solid var(--ink); border-radius:6px; overflow:hidden;
+  /* 減算/加算ボタンは左右端に離して配置し、グローブでも誤操作しにくくする */
+  .modebtn{
+    font-family:var(--font-jp); font-weight:700; font-size:34px;
+    width:68px; height:68px; flex-shrink:0;
+    border:2px solid var(--ink); border-radius:12px;
+    background:var(--paper); color:var(--ink);
   }
-  .mode-toggle button{
-    font-family:'JetBrains Mono',monospace; font-weight:700; font-size:20px;
-    width:52px; height:44px; border:none; background:var(--paper); color:var(--ink);
-  }
-  .mode-toggle button.active{background:var(--ink); color:var(--paper);}
-  .modebar.subtract .mode-toggle button.active{background:var(--accent-ink); color:var(--paper);}
+  .modebtn.active{background:var(--ink); color:var(--paper);}
+  .modebar.subtract .modebtn{border-color:var(--accent-ink);}
+  .modebar.subtract .modebtn.active{background:var(--accent-ink); color:var(--paper);}
 
   .hint{
-    text-align:center; font-size:11px; color:var(--ink-soft); padding-top:2px;
+    text-align:center; font-size:13px; color:var(--ink-soft); padding-top:4px;
   }
 
   .wake-btn{
     margin-top:auto; align-self:center;
-    font-size:11px; color:var(--ink-soft); background:none; border:none;
-    padding:8px; text-decoration:underline;
+    font-size:14px; color:var(--ink-soft); background:none; border:none;
+    padding:12px; text-decoration:underline;
   }
 </style>
 </head>
@@ -172,11 +179,9 @@
   </div>
 
   <div class="modebar" id="modebar">
-    <div class="mode-text">現在<br><b id="modeWord">加算中</b></div>
-    <div class="mode-toggle">
-      <button id="btnAdd" class="active">＋</button>
-      <button id="btnSub">－</button>
-    </div>
+    <button id="btnSub" class="modebtn">－</button>
+    <div class="mode-text">現在<b id="modeWord">加算中</b></div>
+    <button id="btnAdd" class="modebtn active">＋</button>
   </div>
   <div class="hint">減算モードでは、動いた距離を両トリップから引きます</div>
 
