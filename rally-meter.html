@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>RALLY METER</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+  :root{
+    --paper:#EDEAE2;
+    --paper-dim:#E2DDD0;
+    --ink:#1A1D1B;
+    --ink-soft:#5B5A52;
+    --line:#C9C3B3;
+    --accent:#FF6B35;
+    --accent-ink:#2B1200;
+    --good:#3E7C4A;
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--ink);
+    touch-action:manipulation;
+    overscroll-behavior:none;
+  }
+  body{
+    font-family:'Space Grotesk',sans-serif;
+    color:var(--ink);
+    display:flex; justify-content:center;
+  }
+
+  .device{
+    width:100%; max-width:520px;
+    min-height:100dvh;
+    background:var(--paper);
+    display:flex; flex-direction:column;
+    padding:14px 16px calc(16px + env(safe-area-inset-bottom));
+    gap:10px;
+  }
+
+  /* status bar */
+  .status{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:6px 4px 10px;
+    border-bottom:1px solid var(--line);
+  }
+  .gps-block{display:flex; align-items:center; gap:8px;}
+  .bars{display:flex; align-items:flex-end; gap:2px; height:14px;}
+  .bars i{
+    display:block; width:4px; background:var(--line); border-radius:1px;
+  }
+  .bars i:nth-child(1){height:25%;}
+  .bars i:nth-child(2){height:50%;}
+  .bars i:nth-child(3){height:75%;}
+  .bars i:nth-child(4){height:100%;}
+  .bars i.on{background:var(--good);}
+  .bars.lost i.on{background:var(--accent);}
+  .gps-label{font-size:12px; letter-spacing:.04em; color:var(--ink-soft); font-weight:500;}
+  .clock{font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--ink-soft);}
+
+  /* meters */
+  .meters{display:flex; flex-direction:column; flex:1; gap:0;}
+  .meter{
+    padding:18px 4px;
+  }
+  .meter + .meter{border-top:1px dashed var(--line);}
+
+  .meter-label{
+    font-size:12px; font-weight:600; letter-spacing:.12em;
+    color:var(--ink-soft); text-transform:uppercase;
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:2px;
+  }
+  .meter-label .jp{color:var(--ink); font-weight:600; letter-spacing:.06em;}
+
+  .readout{
+    display:flex; align-items:baseline; gap:8px;
+  }
+  .readout .num{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:clamp(48px, 15vw, 72px);
+    line-height:1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing:-0.01em;
+  }
+  .readout .unit{
+    font-size:16px; color:var(--ink-soft); font-weight:500;
+  }
+
+  .meter-reset{
+    margin-top:8px;
+    font-size:12px; color:var(--ink-soft);
+    background:transparent; border:1px solid var(--line);
+    padding:6px 10px; border-radius:3px;
+    font-family:'Space Grotesk',sans-serif; font-weight:500;
+  }
+  .meter-reset:active{background:var(--paper-dim);}
+
+  /* mode + controls */
+  .modebar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 4px; border-top:1px solid var(--line);
+    transition:background .18s ease;
+  }
+  .modebar.subtract{
+    background:var(--accent);
+    margin:0 -16px; padding:10px 16px;
+  }
+  .mode-text{font-size:12px; font-weight:600; letter-spacing:.06em; color:var(--ink-soft);}
+  .modebar.subtract .mode-text{color:var(--accent-ink);}
+  .mode-text b{color:var(--ink); font-size:13px;}
+  .modebar.subtract .mode-text b{color:var(--accent-ink);}
+
+  .mode-toggle{
+    display:flex; border:2px solid var(--ink); border-radius:6px; overflow:hidden;
+  }
+  .mode-toggle button{
+    font-family:'JetBrains Mono',monospace; font-weight:700; font-size:20px;
+    width:52px; height:44px; border:none; background:var(--paper); color:var(--ink);
+  }
+  .mode-toggle button.active{background:var(--ink); color:var(--paper);}
+  .modebar.subtract .mode-toggle button.active{background:var(--accent-ink); color:var(--paper);}
+
+  .hint{
+    text-align:center; font-size:11px; color:var(--ink-soft); padding-top:2px;
+  }
+
+  .wake-btn{
+    margin-top:auto; align-self:center;
+    font-size:11px; color:var(--ink-soft); background:none; border:none;
+    padding:8px; text-decoration:underline;
+  }
+</style>
+</head>
+<body>
+
+<div class="device">
+
+  <div class="status">
+    <div class="gps-block">
+      <div class="bars" id="bars"><i></i><i></i><i></i><i></i></div>
+      <span class="gps-label" id="gpsLabel">GPS 探索中…</span>
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+
+  <div class="meters">
+    <div class="meter">
+      <div class="meter-label">
+        <span class="jp">区間</span><span>SECTION</span>
+      </div>
+      <div class="readout">
+        <span class="num" id="sectionVal">0.00</span>
+        <span class="unit">km</span>
+      </div>
+      <button class="meter-reset" data-target="section">区間リセット</button>
+    </div>
+
+    <div class="meter">
+      <div class="meter-label">
+        <span class="jp">総距離</span><span>TOTAL</span>
+      </div>
+      <div class="readout">
+        <span class="num" id="totalVal">0.00</span>
+        <span class="unit">km</span>
+      </div>
+      <button class="meter-reset" data-target="total">総距離リセット</button>
+    </div>
+  </div>
+
+  <div class="modebar" id="modebar">
+    <div class="mode-text">現在<br><b id="modeWord">加算中</b></div>
+    <div class="mode-toggle">
+      <button id="btnAdd" class="active">＋</button>
+      <button id="btnSub">－</button>
+    </div>
+  </div>
+  <div class="hint">減算モードでは、動いた距離を両トリップから引きます</div>
+
+  <button class="wake-btn" id="wakeBtn">画面スリープを防止する</button>
+</div>
+
+<script>
+(function(){
+  const state = {
+    section: 0, // km, 内部精度
+    total: 0,
+    lastPos: null,
+    subtractMode: false,
+    accuracy: null
+  };
+
+  const el = {
+    section: document.getElementById('sectionVal'),
+    total: document.getElementById('totalVal'),
+    gpsLabel: document.getElementById('gpsLabel'),
+    bars: document.getElementById('bars'),
+    clock: document.getElementById('clock'),
+    modebar: document.getElementById('modebar'),
+    modeWord: document.getElementById('modeWord'),
+    btnAdd: document.getElementById('btnAdd'),
+    btnSub: document.getElementById('btnSub'),
+    wakeBtn: document.getElementById('wakeBtn')
+  };
+
+  // 表示は10m(0.01km)単位に丸め、内部は生の値で積算
+  function round10m(km){ return Math.round(km*100)/100; }
+
+  function render(){
+    el.section.textContent = round10m(state.section).toFixed(2);
+    el.total.textContent = round10m(state.total).toFixed(2);
+  }
+
+  function setMode(sub){
+    state.subtractMode = sub;
+    el.modebar.classList.toggle('subtract', sub);
+    el.modeWord.textContent = sub ? '減算中' : '加算中';
+    el.btnAdd.classList.toggle('active', !sub);
+    el.btnSub.classList.toggle('active', sub);
+  }
+  el.btnAdd.addEventListener('click', ()=>setMode(false));
+  el.btnSub.addEventListener('click', ()=>setMode(true));
+
+  document.querySelectorAll('.meter-reset').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const target = btn.dataset.target;
+      if(confirm((target==='section' ? '区間' : '総距離') + 'をリセットしますか？')){
+        state[target] = 0;
+        render();
+      }
+    });
+  });
+
+  // Haversine (メートル)
+  function distMeters(lat1, lon1, lat2, lon2){
+    const R = 6371000;
+    const toRad = d => d * Math.PI/180;
+    const dLat = toRad(lat2-lat1);
+    const dLon = toRad(lon2-lon1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  function updateGpsUi(accuracy){
+    state.accuracy = accuracy;
+    const bars = el.bars.querySelectorAll('i');
+    let level = 0;
+    if(accuracy <= 5) level = 4;
+    else if(accuracy <= 10) level = 3;
+    else if(accuracy <= 20) level = 2;
+    else if(accuracy <= 50) level = 1;
+    else level = 0;
+
+    el.bars.classList.toggle('lost', level <= 1);
+    bars.forEach((b,i)=> b.classList.toggle('on', i < level));
+    el.gpsLabel.textContent = level === 0
+      ? `GPS弱 (±${Math.round(accuracy)}m)`
+      : `GPS良好 (±${Math.round(accuracy)}m)`;
+  }
+
+  const MIN_ACCURACY = 30;   // これより精度が悪いフィックスは無視
+  const MIN_MOVE_M   = 3;    // これ未満の移動はノイズとして無視
+
+  function onPosition(pos){
+    const {latitude, longitude, accuracy} = pos.coords;
+    updateGpsUi(accuracy);
+
+    if(accuracy > MIN_ACCURACY){
+      state.lastPos = {lat:latitude, lon:longitude};
+      return; // 精度が悪いフィックスは距離計算に使わない
+    }
+
+    if(state.lastPos){
+      const d = distMeters(state.lastPos.lat, state.lastPos.lon, latitude, longitude);
+      if(d >= MIN_MOVE_M){
+        const dKm = d/1000;
+        const delta = state.subtractMode ? -dKm : dKm;
+        state.section = Math.max(0, state.section + delta);
+        state.total   = Math.max(0, state.total + delta);
+        render();
+        state.lastPos = {lat:latitude, lon:longitude};
+      }
+    } else {
+      state.lastPos = {lat:latitude, lon:longitude};
+    }
+  }
+
+  function onError(err){
+    el.gpsLabel.textContent = 'GPS取得エラー';
+    el.bars.classList.add('lost');
+  }
+
+  if('geolocation' in navigator){
+    navigator.geolocation.watchPosition(onPosition, onError, {
+      enableHighAccuracy:true,
+      maximumAge:1000,
+      timeout:10000
+    });
+  } else {
+    el.gpsLabel.textContent = 'GPS非対応';
+  }
+
+  // clock
+  function tick(){
+    const n = new Date();
+    el.clock.textContent = [n.getHours(), n.getMinutes(), n.getSeconds()]
+      .map(v=>String(v).padStart(2,'0')).join(':');
+  }
+  tick(); setInterval(tick, 1000);
+
+  // wake lock
+  let wakeLock = null;
+  el.wakeBtn.addEventListener('click', async ()=>{
+    try{
+      if('wakeLock' in navigator){
+        wakeLock = await navigator.wakeLock.request('screen');
+        el.wakeBtn.textContent = 'スリープ防止：ON';
+        wakeLock.addEventListener('release', ()=>{
+          el.wakeBtn.textContent = '画面スリープを防止する';
+        });
+      } else {
+        alert('この端末/ブラウザはWake Lockに対応していません');
+      }
+    } catch(e){
+      alert('スリープ防止を有効にできませんでした: ' + e.message);
+    }
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>
