@@ -361,13 +361,27 @@
     return CARDINALS[Math.round(deg/22.5) % 16];
   }
 
+  let lastHeadingRaw = null;
+  let displayedRotation = 0;
+
   function updateCompass(headingDeg){
     const deg = ((headingDeg % 360) + 360) % 360;
     el.compassDeg.textContent = String(Math.round(deg)).padStart(3,'0') + '°';
     el.compassCard.textContent = cardinalOf(deg);
+
+    // 359°→0°のような境界をまたぐ時に矢印が逆回転して見えるグリッチを防ぐため、
+    // 生の角度をそのまま使わず、直前との差分(-180〜180の最短経路)を積み上げて連続的な回転量にする
+    if (lastHeadingRaw === null) {
+      displayedRotation = deg;
+    } else {
+      let delta = deg - lastHeadingRaw;
+      delta = ((delta + 180) % 360 + 360) % 360 - 180;
+      displayedRotation += delta;
+    }
+    lastHeadingRaw = deg;
+
     // 矢印は「自分が今向いている方角」をそのまま指すように回転させる
-    // (コンパス盤面のような逆回転ではなく、進行方位と同じ向きに回る)
-    el.compassArrow.style.transform = `rotate(${deg}deg)`;
+    el.compassArrow.style.transform = `rotate(${displayedRotation}deg)`;
   }
 
   function onOrientation(e){
