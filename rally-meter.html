@@ -385,30 +385,27 @@
     el.compassBtn.classList.add('hidden');
   }
 
-  // ここに来た時点でタップ自体は必ず拾えているはず(onclick属性で直接呼んでいるため)
+  // タップはonclick属性経由で確実に拾えることが実機で確認済み
   window.__compassTap = function(){
-    alert('タップ検知OK。次に許可処理を行います。');
     el.compassDeg.textContent = '確認中…';
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
-        alert('iOSの許可API(requestPermission)を呼び出します');
         DeviceOrientationEvent.requestPermission().then(permState => {
-          alert('結果: ' + permState);
           if (permState === 'granted') {
             startCompassListening();
           } else {
             el.compassDeg.textContent = '---°';
+            alert('コンパスの許可が得られませんでした');
           }
         }).catch(e => {
           el.compassDeg.textContent = '---°';
-          alert('requestPermissionでエラー: ' + e.message);
+          alert('コンパスを有効にできませんでした: ' + e.message);
         });
       } else if ('DeviceOrientationEvent' in window){
-        alert('requestPermission関数が存在しないため、許可なしで直接センサーを開始します');
         startCompassListening();
       } else {
         el.compassDeg.textContent = '---°';
-        alert('DeviceOrientationEvent自体がこの環境に存在しません');
+        alert('この端末はコンパスに対応していません');
       }
     } catch(e){
       el.compassDeg.textContent = '---°';
