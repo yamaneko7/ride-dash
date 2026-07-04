@@ -186,7 +186,7 @@
         <span class="compass-card" id="compassCard">--</span>
       </div>
     </div>
-    <button class="compass-btn" id="compassBtn">コンパス許可</button>
+    <button class="compass-btn" id="compassBtn" onclick="window.__compassTap && window.__compassTap();">コンパス許可</button>
   </div>
 
   <div class="meters">
@@ -385,34 +385,36 @@
     el.compassBtn.classList.add('hidden');
   }
 
-  el.compassBtn.addEventListener('click', () => {
-    // タップが実際に効いているかを画面上で確認できるように、まず即座に表示を変える
+  // ここに来た時点でタップ自体は必ず拾えているはず(onclick属性で直接呼んでいるため)
+  window.__compassTap = function(){
+    alert('タップ検知OK。次に許可処理を行います。');
     el.compassDeg.textContent = '確認中…';
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
-        // iOS: 明示的な許可が必要
+        alert('iOSの許可API(requestPermission)を呼び出します');
         DeviceOrientationEvent.requestPermission().then(permState => {
+          alert('結果: ' + permState);
           if (permState === 'granted') {
             startCompassListening();
           } else {
             el.compassDeg.textContent = '---°';
-            alert('コンパスの許可が得られませんでした(iOS側で拒否されています)');
           }
         }).catch(e => {
           el.compassDeg.textContent = '---°';
           alert('requestPermissionでエラー: ' + e.message);
         });
       } else if ('DeviceOrientationEvent' in window){
+        alert('requestPermission関数が存在しないため、許可なしで直接センサーを開始します');
         startCompassListening();
       } else {
         el.compassDeg.textContent = '---°';
-        alert('この端末はコンパスに対応していません(DeviceOrientationEvent自体が存在しません)');
+        alert('DeviceOrientationEvent自体がこの環境に存在しません');
       }
     } catch(e){
       el.compassDeg.textContent = '---°';
       alert('予期せぬエラー: ' + e.message);
     }
-  });
+  };
 
   // wake lock
   let wakeLock = null;
