@@ -61,6 +61,30 @@
   .gps-label{font-size:16px; letter-spacing:.02em; color:var(--ink-soft); font-weight:700;}
   .clock{font-family:var(--font-jp); font-variant-numeric:tabular-nums; font-size:18px; font-weight:700; color:var(--ink-soft);}
 
+  /* compass bar: ステータスバーとトリップ表示の間に挟む独立した帯 */
+  .compass-bar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 4px; border-bottom:1px solid var(--line);
+  }
+  .compass-left{display:flex; align-items:center; gap:12px;}
+  .compass-arrow{
+    display:inline-block; font-size:26px; font-weight:700;
+    transition:transform .15s linear; transform:rotate(0deg);
+  }
+  .compass-readout{display:flex; align-items:baseline; gap:8px;}
+  .compass-deg{
+    font-family:var(--font-jp); font-variant-numeric:tabular-nums;
+    font-weight:700; font-size:22px;
+  }
+  .compass-card{font-size:16px; font-weight:700; color:var(--ink-soft);}
+  .compass-btn{
+    font-size:13px; font-weight:700; color:var(--ink-soft);
+    background:transparent; border:1px solid var(--line);
+    padding:8px 12px; border-radius:4px; min-height:40px;
+    font-family:var(--font-jp);
+  }
+  .compass-btn.hidden{display:none;}
+
   /* meters */
   .meters{display:flex; flex-direction:column; flex:1; gap:0;}
   .meter{
@@ -154,6 +178,17 @@
     <div class="clock" id="clock">--:--:--</div>
   </div>
 
+  <div class="compass-bar" id="compassBar">
+    <div class="compass-left">
+      <span class="compass-arrow" id="compassArrow">▲</span>
+      <div class="compass-readout">
+        <span class="compass-deg" id="compassDeg">---°</span>
+        <span class="compass-card" id="compassCard">--</span>
+      </div>
+    </div>
+    <button class="compass-btn" id="compassBtn">コンパス許可</button>
+  </div>
+
   <div class="meters">
     <div class="meter">
       <div class="meter-label">
@@ -208,7 +243,11 @@
     modeWord: document.getElementById('modeWord'),
     btnAdd: document.getElementById('btnAdd'),
     btnSub: document.getElementById('btnSub'),
-    wakeBtn: document.getElementById('wakeBtn')
+    wakeBtn: document.getElementById('wakeBtn'),
+    compassArrow: document.getElementById('compassArrow'),
+    compassDeg: document.getElementById('compassDeg'),
+    compassCard: document.getElementById('compassCard'),
+    compassBtn: document.getElementById('compassBtn')
   };
 
   // 表示は10m(0.01km)単位に丸め、内部は生の値で積算
