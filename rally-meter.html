@@ -365,8 +365,9 @@
     const deg = ((headingDeg % 360) + 360) % 360;
     el.compassDeg.textContent = String(Math.round(deg)).padStart(3,'0') + '°';
     el.compassCard.textContent = cardinalOf(deg);
-    // 矢印は「北」を指すように、進行方位と逆向きに回転させる(コンパスアプリと同じ挙動)
-    el.compassArrow.style.transform = `rotate(${-deg}deg)`;
+    // 矢印は「自分が今向いている方角」をそのまま指すように回転させる
+    // (コンパス盤面のような逆回転ではなく、進行方位と同じ向きに回る)
+    el.compassArrow.style.transform = `rotate(${deg}deg)`;
   }
 
   function onOrientation(e){
