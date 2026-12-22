@@ -191,6 +191,9 @@
 
   /* 現在地 */
   .loc-value {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    flex-shrink: 0;
     font-size: 2.2rem;
     font-weight: 700;
     color: #fff;
@@ -283,6 +286,14 @@
     display: none;
     flex: 0 0 auto;
   }
+  .osm-credit {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.5rem;
+    color: var(--dim);
+    text-align: center;
+    padding-bottom: 4px;
+    flex: 0 0 auto;
+  }
 </style>
 </head>
 <body>
@@ -359,6 +370,8 @@
   <div class="acc-label" id="accLabel"></div>
 </div>
 
+<div class="osm-credit">© OpenStreetMap contributors</div>
+
 <script>
 function updateClock() {
   const now = new Date();
@@ -374,36 +387,89 @@ function degToCompass(deg) {
 }
 
 let lastGeocode = 0;
+let lastGeocodePoint = null;
+let geocodeBusy = false;
+
+// Address fields in broad-to-narrow order. No house number, building, road or postcode.
+function locationLines(addr) {
+  const groups = addr.country_code === 'jp' ? [
+    ['region', 'state', 'state_district', 'county'],
+    ['municipality', 'city', 'town', 'village', 'city_district', 'district', 'borough'],
+    ['suburb', 'subdivision', 'hamlet', 'quarter', 'neighbourhood', 'allotments', 'city_block']
+  ] : [
+    ['state', 'county'], ['municipality', 'city', 'town', 'village', 'city_district'],
+    ['suburb', 'quarter', 'neighbourhood', 'hamlet']
+  ];
+  const seen = new Set();
+  const clean = value => {
+    if (typeof value !== 'string') return '';
+    let name = value.trim();
+    // A numbered chome is a locality, not a house number.
+    if (/[0-9０-９一二三四五六七八九十]+(?:番地?|号)(?:[0-9０-９一二三四五六七八九十]+号?)?$/.test(name)) {
+      name = name.replace(/[0-9０-９一二三四五六七八九十]+(?:番地?|号)(?:[0-9０-９一二三四五六七八九十]+号?)?$/, '').trim();
+    }
+    name = name.replace(/(?:\s|丁目)[0-9０-９]+(?:[-‐ー−－][0-9０-９]+)+$/, match => match.startsWith('丁目') ? '丁目' : '').trim();
+    if (/^[0-9０-９\s-‐ー−－]+$/.test(name)) return '';
+    return name;
+  };
+  return groups.map(group => {
+    const names = [];
+    for (const key of group) {
+      const name = clean(addr[key]);
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      // Some map entries include the parent locality in the child name.
+      if (names.some(n => n.startsWith(name))) continue;
+      const last = names[names.length - 1];
+      if (last && name.startsWith(last)) names[names.length - 1] = name;
+      else names.push(name);
+    }
+    return names.join(addr.country_code === 'jp' ? '' : ' ');
+  }).filter(Boolean);
+}
+
+function fitLocation() {
+  const locEl = document.getElementById('locVal');
+  const panel = locEl.closest('.loc-panel');
+  const label = panel.querySelector('.panel-label');
+  const style = getComputedStyle(panel);
+  const available = panel.clientHeight - parseFloat(style.paddingTop) -
+    parseFloat(style.paddingBottom) - label.offsetHeight -
+    parseFloat(getComputedStyle(label).marginBottom);
+  locEl.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(locEl).fontSize);
+  while (locEl.scrollHeight > available && size > 11) {
+    size -= 1;
+    locEl.style.fontSize = size + 'px';
+  }
+}
+
+window.addEventListener('resize', fitLocation);
 
 async function reverseGeocode(lat, lon) {
   const now = Date.now();
-  if (now - lastGeocode < 15000) return;
+  if (geocodeBusy || now - lastGeocode < 15000) return;
+  if (lastGeocodePoint && Math.hypot(
+      (lat - lastGeocodePoint.lat) * 111000,
+      (lon - lastGeocodePoint.lon) * 111000 * Math.cos(lat * Math.PI / 180)
+    ) < 40) return;
   lastGeocode = now;
+  geocodeBusy = true;
+  const locEl = document.getElementById('locVal');
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=ja&zoom=13`;
+    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&accept-language=ja&zoom=18&addressdetails=1&layer=address`;
     const res = await fetch(url, { headers: { 'Accept-Language': 'ja' } });
+    if (!res.ok) throw new Error('Geocoding unavailable');
     const data = await res.json();
-    const addr = data.address || {};
-    const parts = [];
-    if (addr.country_code === 'jp') {
-      if (addr.state)        parts.push(addr.state);
-      if (addr.county)       parts.push(addr.county);
-      if (addr.city)         parts.push(addr.city);
-      else if (addr.town)    parts.push(addr.town);
-      else if (addr.village) parts.push(addr.village);
-      if (addr.suburb || addr.neighbourhood) parts.push(addr.suburb || addr.neighbourhood);
-    } else {
-      if (addr.state) parts.push(addr.state);
-      if (addr.city || addr.town || addr.village) parts.push(addr.city || addr.town || addr.village);
-    }
-    const locEl = document.getElementById('locVal');
-    if (parts.length > 0) {
-      locEl.innerHTML = parts.join('<br>');
-    } else {
-      locEl.textContent = data.display_name?.split(',').slice(0,3).join(' ') || '取得できませんでした';
-    }
+    const lines = locationLines(data.address || {});
+    locEl.textContent = lines.length > 0 ? lines.join('\n') : '取得できませんでした';
+    if (lines.length > 0) lastGeocodePoint = { lat, lon };
   } catch(e) {
-    document.getElementById('locVal').textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    locEl.textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    lastGeocodePoint = null;
+  } finally {
+    geocodeBusy = false;
+    fitLocation();
   }
 }
 
@@ -446,6 +512,8 @@ if (!navigator.geolocation) {
       gpsLabel.textContent = 'GPS ERR';
       const msgs = { 1: '位置情報の許可が必要です', 2: '位置情報を取得できません', 3: 'タイムアウト' };
       showError(msgs[err.code] || '位置情報エラー');
+      lastGeocodePoint = null;
+      lastGeocode = 0;
       document.getElementById('locVal').innerHTML = '<span class="loc-loading">許可待ち...</span>';
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 2000 }
