@@ -296,6 +296,34 @@
     padding-bottom: 4px;
     flex: 0 0 auto;
   }
+
+  /* Additional glanceable graphics (no map tiles / controls). */
+  .data-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: stretch;
+  }
+  .data-copy { display:flex; flex-direction:column; justify-content:center; min-width:0; min-height:0; }
+  .data-panel .panel-label { font-size: clamp(.72rem, 4.6vw, 1.4rem); letter-spacing:.22em; white-space:nowrap; }
+  .loc-panel .loc-value { font-size:clamp(1.25rem,7.5vw,2.2rem); min-width:0; }
+  .alt-panel .alt-value { font-size:clamp(2rem,18vw,5rem); white-space:nowrap; }
+  .panel-viz { display:block; width:100%; height:100%; min-width:0; min-height:0; overflow:visible; pointer-events:none; }
+  #prefOutline { fill:rgba(0,212,255,.075); stroke:var(--accent); stroke-width:1.1; stroke-linejoin:round; fill-rule:evenodd; }
+  #prefCourse { stroke:var(--accent); stroke-width:2; stroke-linecap:round; }
+  #prefMarker { fill:var(--accent); filter:drop-shadow(0 0 5px rgba(0,212,255,.8)); animation:glancePulse 2.4s ease-in-out infinite; }
+  #elevLine { stroke:var(--accent2); stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; fill:none; }
+  #elevMarker { fill:var(--accent2); filter:drop-shadow(0 0 4px rgba(255,107,0,.8)); animation:glancePulse 2.4s ease-in-out infinite; }
+  @keyframes glancePulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+  .osm-credit a { color:inherit; text-decoration:none; }
+  @media(max-height:520px) {
+    .data-panel { padding:5px 12px; }
+    .data-panel .panel-label { font-size:.8rem; margin-bottom:2px; }
+    .loc-panel .loc-value { font-size:1.35rem; line-height:1.15; }
+    .alt-panel .alt-value { font-size:2.4rem; }
+    .alt-panel .alt-unit { font-size:.62rem; margin-top:1px; }
+  }
+  @media(prefers-reduced-motion:reduce){ #prefMarker,#elevMarker{animation:none;} }
 </style>
 </head>
 <body>
@@ -344,17 +372,30 @@
 
 <div class="panels">
 
-  <div class="panel loc-panel">
-    <div class="panel-label">LOCATION</div>
-    <div class="loc-value" id="locVal">
-      <span class="loc-loading">取得中...</span>
+  <div class="panel loc-panel data-panel">
+    <div class="data-copy">
+      <div class="panel-label">LOCATION</div>
+      <div class="loc-value" id="locVal">
+        <span class="loc-loading">取得中...</span>
+      </div>
     </div>
+    <svg id="prefMap" class="panel-viz" viewBox="0 0 180 200" role="img" aria-label="都道府県の輪郭と現在地">
+      <path id="prefOutline"/>
+      <line id="prefCourse" visibility="hidden"/>
+      <circle id="prefMarker" r="5.5" visibility="hidden"/>
+    </svg>
   </div>
 
-  <div class="panel alt-panel">
-    <div class="panel-label">ALTITUDE</div>
-    <div class="alt-value" id="altVal">--</div>
-    <div class="alt-unit">meters</div>
+  <div class="panel alt-panel data-panel">
+    <div class="data-copy">
+      <div class="panel-label">ALTITUDE</div>
+      <div class="alt-value" id="altVal">--</div>
+      <div class="alt-unit">meters</div>
+    </div>
+    <svg id="elevPlot" class="panel-viz" viewBox="0 0 200 100" role="img" aria-label="直近5分間の高度推移">
+      <path id="elevLine"/>
+      <circle id="elevMarker" r="3.8" visibility="hidden"/>
+    </svg>
   </div>
 
   <div class="panel heading-panel">
@@ -372,8 +413,10 @@
   <div class="acc-label" id="accLabel"></div>
 </div>
 
-<div class="osm-credit">© OpenStreetMap contributors</div>
+<div class="osm-credit">© OpenStreetMap contributors | <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html" target="_blank" rel="noopener">国土数値情報 (2025)</a> <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>（加工）</div>
 
+<script src="./prefectures-2025.js"></script>
+<script src="./ride-dash-panels.js"></script>
 <script>
 function updateClock() {
   const now = new Date();
@@ -440,13 +483,26 @@ function fitLocation() {
     parseFloat(getComputedStyle(label).marginBottom);
   locEl.style.fontSize = '';
   let size = parseFloat(getComputedStyle(locEl).fontSize);
-  while (locEl.scrollHeight > available && size > 11) {
+  while ((locEl.scrollHeight > available || locEl.scrollWidth > locEl.clientWidth + 1) && size > 10) {
     size -= 1;
     locEl.style.fontSize = size + 'px';
   }
 }
-
-window.addEventListener('resize', fitLocation);
+function fitAltitude() {
+  const el = document.getElementById('altVal'), panel=el.closest('.alt-panel');
+  const label=panel.querySelector('.panel-label'), unit=panel.querySelector('.alt-unit');
+  const style=getComputedStyle(panel);
+  const available=panel.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-label.offsetHeight-unit.offsetHeight-parseFloat(getComputedStyle(label).marginBottom)-parseFloat(getComputedStyle(unit).marginTop);
+  el.style.fontSize='';
+  let size=parseFloat(getComputedStyle(el).fontSize);
+  while ((el.scrollWidth>el.clientWidth+1 || el.scrollHeight>available) && size>14) {
+    size-=1;el.style.fontSize=size+'px';
+  }
+}
+function fitPanels(){fitLocation();fitAltitude();}
+window.addEventListener('resize',fitPanels);
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitPanels);
+requestAnimationFrame(fitPanels);
 
 async function reverseGeocode(lat, lon) {
   const now = Date.now();
@@ -498,7 +554,9 @@ if (!navigator.geolocation) {
       const speedKmh = speed != null ? Math.round(speed * 3.6) : 0;
       document.getElementById('speedBar').style.width = Math.min(speedKmh / 120 * 100, 100) + '%';
 
-      document.getElementById('altVal').textContent = altitude != null ? Math.round(altitude) : '--';
+      document.getElementById('altVal').textContent = Number.isFinite(altitude) ? Math.round(altitude) : '--';
+      fitAltitude();
+      if (window.RideDashPanels) window.RideDashPanels.update(pos.coords, pos.timestamp);
 
       if (heading != null && !isNaN(heading)) {
         document.getElementById('headingDir').textContent = degToCompass(heading);
@@ -512,6 +570,7 @@ if (!navigator.geolocation) {
       gpsDot.classList.remove('active');
       gpsLabel.classList.remove('active');
       gpsLabel.textContent = 'GPS ERR';
+      if (window.RideDashPanels) window.RideDashPanels.unavailable();
       const msgs = { 1: '位置情報の許可が必要です', 2: '位置情報を取得できません', 3: 'タイムアウト' };
       showError(msgs[err.code] || '位置情報エラー');
       lastGeocodePoint = null;
